@@ -48,7 +48,7 @@ struct StravaView: View {
                         .foregroundStyle(Theme.subtext)
                 }
             }
-            Toggle("Upload rides to Strava automatically when I press Stop and save", isOn: $strava.autoUpload)
+            Toggle("Upload rides to Strava automatically when I save them", isOn: $strava.autoUpload)
                 .toggleStyle(.switch)
             Text("Rides upload as Virtual Rides with power, heart rate, cadence, speed and distance. The .FIT file is still kept in Documents/BikeTrain/rides.")
                 .font(.caption).foregroundStyle(Theme.subtext).fixedSize(horizontal: false, vertical: true)
@@ -68,7 +68,8 @@ struct StravaView: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Latest ride").font(Theme.label).foregroundStyle(Theme.glow)
-                Text(ride.lastPathComponent).font(.callout)
+                Text(RideNames.name(of: ride)).font(.callout.weight(.semibold)).lineLimit(2)
+                Text(ride.lastPathComponent).font(.caption).foregroundStyle(Theme.subtext)
             }
             Spacer()
             let state = strava.uploadedFile == ride ? strava.upload : .idle
@@ -82,7 +83,7 @@ struct StravaView: View {
                 if case .failed(let why) = state {
                     Text(why).font(.callout).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true)
                 }
-                Button("Upload to Strava") { strava.upload(ride, name: "Bryathlon Ride") }.buttonStyle(AccentButtonStyle())
+                Button("Upload to Strava") { strava.upload(ride, name: RideNames.name(of: ride)) }.buttonStyle(AccentButtonStyle())
             }
         }
     }

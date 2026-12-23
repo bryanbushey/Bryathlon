@@ -5,6 +5,7 @@ import TrainerCore
 ///   top left:     workout card (name, progress, finish-in, W/kg) and the block ladder, then bias +/- and count
 ///   top centre:   number banner (speed, distance, elevation, time) over the big power cluster:
 ///                 "ride at" target panel, block progress bar, huge live watts, HR / cadence / avg
+///   group rides:  the group's pace and its buttons under the card, a draft bar under the watts
 ///   top right:    GPS-style map (zoomed in, facing the way you ride), elevation profile, course name and length
 ///   bottom:       thin scrolling power trace and the workout profile strip; PAUSE and STOP in the lower-left corner
 struct RideScreen: View {
@@ -21,22 +22,30 @@ struct RideScreen: View {
     var body: some View {
         ZStack {
             WorldView(controller: world).ignoresSafeArea()
+            if let group { PacerMarker(group: group, world: world, imperial: settings.imperial).ignoresSafeArea() }
             VStack(spacing: 8) {
                 HStack(alignment: .top, spacing: 14) {
-                    WorkoutLadder(ride: ride, player: player, trainer: trainer, settings: settings).frame(width: sideWidth)
+                    VStack(spacing: 3) {
+                        WorkoutLadder(ride: ride, player: player, trainer: trainer, settings: settings)
+                        if let group { GroupPacePanel(group: group, trainer: trainer) }
+                    }
+                    .frame(width: sideWidth)
                     Spacer(minLength: 0)
                     VStack(spacing: 8) {
                         NumberBanner(ride: ride, settings: settings)
                         PowerCluster(ride: ride, player: player, trainer: trainer, settings: settings)
+                        if let group { DraftBar(group: group) }
                     }
                     .frame(maxWidth: 640)
                     Spacer(minLength: 0)
-                    MiniMap(ride: ride, settings: settings, position: { [world] in world.displayM }).frame(width: sideWidth)
+                    MiniMap(ride: ride, settings: settings, position: { [world] in world.displayM }, pacer: { [weak group] in
+                        guard let group, group.active, let p = group.pacer else { return nil }
+                        return (p.m, p.lateral)
+                    }).frame(width: sideWidth)
                 }
                 Spacer(minLength: 0)
                 RideStatusBadge(ride: ride, hasWorkout: player.workout != nil)
                 Spacer(minLength: 0)
-                if let group { GroupRidePanel(group: group, settings: settings, trainer: trainer) }
                 HStack(alignment: .bottom, spacing: 10) {
                     RideControls(ride: ride, player: player, stop: stop)
                     Spacer()
@@ -417,10 +426,12 @@ struct PowerCluster: View {
     var body: some View {
         let target = player.targetWatts ?? (trainer.ergEnabled && player.gearText == nil ? trainer.targetW : nil)
         let f = target.map { Double($0) / Double(max(settings.ftp, 1)) } ?? 0.5
+        // A group ride has no target and no blocks, so the box holds only your own numbers. (The gear is by the +/− buttons.)
+        let group = player.gearText != nil && player.workout == nil
         HStack(spacing: 0) {
-            targetPanel(target, f)
+            if !group { targetPanel(target, f) }
             VStack(spacing: 4) {
-                blockBar(f)
+                if !group { blockBar(f) }
                 HStack(alignment: .center, spacing: 10) {
                     HStack(alignment: .lastTextBaseline, spacing: 2) {
                         Text(ride.power3s.map(String.init) ?? "--").font(Theme.number(92)).monospacedDigit()
@@ -437,9 +448,10 @@ struct PowerCluster: View {
                 }
                 .padding(.horizontal, 12)
             }
-            .padding(.bottom, 6)
+            .padding(.bottom, group ? 0 : 6)
         }
-        .frame(height: 150)
+        .frame(height: group ? 116 : 150)
+        .frame(maxWidth: group ? 400 : .infinity)
         .background(HUD.panel, in: RoundedRectangle(cornerRadius: 12))
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
@@ -447,7 +459,6 @@ struct PowerCluster: View {
     /// "ride at / 113W / for 11 min", in the colour of the target zone.
     private func targetPanel(_ target: Int?, _ f: Double) -> some View {
         let seg = player.position.flatMap { p in player.workout.map { $0.segments[p.index] } }
-        let gearNumber = seg == nil ? player.gearText?.split(separator: "/").first.map(String.init) : nil   // group ride
         let top: String
         let bottom: String
         if let seg {
@@ -457,9 +468,6 @@ struct PowerCluster: View {
             } else {
                 bottom = "for \(HUD.duration(seg.duration).replacingOccurrences(of: "min", with: " min").replacingOccurrences(of: "sec", with: " sec"))"
             }
-        } else if let gear = player.gearText {
-            top = "group ride"
-            bottom = "gear of \(gear.split(separator: "/").last ?? "")"
         } else if trainer.ergEnabled {
             top = "ERG"
             bottom = player.state == .finished ? "Z2 cool-down" : "free ride"
@@ -470,12 +478,12 @@ struct PowerCluster: View {
         return VStack(spacing: 0) {
             Text(top).font(Theme.title(22))
             HStack(alignment: .lastTextBaseline, spacing: 1) {
-                Text(gearNumber ?? target.map(String.init) ?? "--").font(Theme.number(46)).monospacedDigit()
+                Text(target.map(String.init) ?? "--").font(Theme.number(46)).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.6)
-                if gearNumber == nil { Text("W").font(Theme.number(22)) }
+                Text("W").font(Theme.number(22))
             }
             Text(bottom).font(Theme.title(20)).lineLimit(1).minimumScaleFactor(0.7)
-            Text(gearNumber == nil ? "Z\(Zones.zone(f)) \(Zones.names[Zones.zone(f) - 1])" : "+ / − or Click to shift")
+            Text("Z\(Zones.zone(f)) \(Zones.names[Zones.zone(f) - 1])")
                 .font(.system(size: 10, weight: .heavy)).opacity(0.85)
                 .padding(.top, 2)
         }
@@ -521,13 +529,14 @@ struct MiniMap: View {
     @ObservedObject var settings: UserSettings
     /// Where the 3D world draws the rider (course metres).
     let position: () -> Double
+    var pacer: () -> (m: Double, lateral: Double)? = { nil }
 
     var body: some View {
         let c = settings.course
         let total = settings.distanceText(c.lapLengthM)
         return VStack(spacing: 0) {
             ZStack(alignment: .topTrailing) {
-                GPSMap(course: c, position: position)
+                GPSMap(course: c, position: position, pacer: pacer, imperial: settings.imperial)
                 Text(String(format: "%+.0f%%", ride.grade * 100))
                     .font(Theme.number(22)).monospacedDigit()
                     .padding(.horizontal, 8).padding(.vertical, 2)

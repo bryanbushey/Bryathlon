@@ -17,17 +17,17 @@ struct ContentView: View {
     @ObservedObject var group: GroupRide
 
     var body: some View {
-        Group {
-            if ride.inRide, settings.dataOnly, !group.enabled, let w = player.workout {
-                DataRideScreen(ride: ride, player: player, trainer: trainer, settings: settings, workout: w, stop: confirmStop)
-            } else if ride.inRide {
-                RideScreen(ride: ride, player: player, trainer: trainer, settings: settings, world: world, group: group, stop: confirmStop)
-            } else {
-                home
+        ZStack {
+            screen.disabled(ride.ending)    // its buttons and keys (Space = pause) rest while the pop-up is open
+            if ride.ending {
+                RideEndPopup(ride: ride, settings: settings, strava: strava, finish: finishRide).transition(.opacity)
             }
         }
         .frame(minWidth: 1000, minHeight: 820)
-        .onChange(of: ride.inRide) { _, riding in setFullScreen(riding) }
+        .onChange(of: ride.inRide) { _, riding in
+            MenuMusic.shared.riding = riding
+            setFullScreen(riding)
+        }
         .sheet(isPresented: $ui.showMapSelect) {
             MapSelectView(settings: settings, workoutName: group.enabled ? "Group pacer ride" : player.workout?.name,
                           actionTitle: "RIDE THIS MAP", actionIcon: "checkmark",
@@ -36,6 +36,18 @@ struct ContentView: View {
                               ui.showMapSelect = false
                           },
                           close: { ui.showMapSelect = false })
+        }
+    }
+
+    private var screen: some View {
+        Group {
+            if ride.inRide, settings.dataOnly, !group.enabled, let w = player.workout {
+                DataRideScreen(ride: ride, player: player, trainer: trainer, settings: settings, workout: w, stop: confirmStop)
+            } else if ride.inRide {
+                RideScreen(ride: ride, player: player, trainer: trainer, settings: settings, world: world, group: group, stop: confirmStop)
+            } else {
+                home
+            }
         }
     }
 
@@ -128,7 +140,7 @@ struct ContentView: View {
         tile("WORKOUT", "list.bullet.rectangle.portrait.fill", action: "Choose workout", onTap: { ui.showWorkouts = true }) {
             if group.enabled {
                 Text("Group pacer ride").font(Theme.title(32))
-                Text(String(format: "Pacer %.1f W/kg (≈ %d W) · 20 riders + Pogačar · Click shifts gears",
+                Text(String(format: "Pacer %.1f W/kg (≈ %d W) · 20 riders + Pogi · Click shifts gears",
                             group.pacerWkg, Int((group.pacerWkg * settings.weightKg).rounded())))
                     .font(.callout.weight(.semibold)).foregroundStyle(Theme.subtext)
                     .fixedSize(horizontal: false, vertical: true)
@@ -278,7 +290,7 @@ struct ContentView: View {
     // MARK: START / STOP
 
     /// Big START before a ride. During a ride it becomes a small STOP in the lower-left corner,
-    /// so it can't be hit by accident, and it always asks first.
+    /// so it can't be hit by accident, and it opens the end-of-ride pop-up.
     @ViewBuilder
     private var startButton: some View {
         if ride.isRecording {
@@ -330,37 +342,25 @@ struct ContentView: View {
             ride.stop(save: false)
             return
         }
-        let alert = NSAlert()
-        alert.messageText = "Are you sure?"
-        alert.informativeText = "This ends the ride. Save writes a .FIT file you can upload to Strava."
-        alert.addButton(withTitle: "Keep riding")       // default: Return / Space won't end the ride
-        alert.addButton(withTitle: "Stop and save")
-        alert.addButton(withTitle: "Stop and discard")
-        let choice = alert.runModal()
-        guard choice != .alertFirstButtonReturn else { return }
-        if choice == .alertThirdButtonReturn {
-            // Discarding throws the ride away, so double-check.
-            let sure = NSAlert()
-            sure.messageText = "Discard this ride?"
-            sure.informativeText = "It will not be saved and cannot be recovered."
-            sure.addButton(withTitle: "Keep it")
-            sure.addButton(withTitle: "Discard")
-            guard sure.runModal() == .alertSecondButtonReturn else { return }
-        }
-        let save = choice == .alertSecondButtonReturn
-        let name = player.workout.map { "Bryathlon: \($0.name)" } ?? "Bryathlon Ride"
-        ui.lastRideName = name
-        player.end()
+        guard ride.longEnough else { ride.stop(save: true); player.end(); return }  // nothing worth asking about
+        withAnimation(.easeOut(duration: 0.2)) { ride.beginEnding() }
+    }
+
+    /// Save or Discard in the end-of-ride pop-up.
+    private func finishRide(save: Bool) {
+        guard ride.ending else { return }
         withAnimation(.spring(duration: 0.45)) { ride.stop(save: save) }
+        guard !ride.inRide else { return }      // the file couldn't be written: the pop-up stays and says why
+        player.end()
         if save, let file = ride.lastSaved, strava.isConnected, strava.autoUpload {
-            strava.upload(file, name: name)
+            strava.upload(file, name: RideNames.name(of: file))
         }
     }
 
     /// Strava part of the saved-ride bar: progress, a link to the new activity, retry, or connect.
     @ViewBuilder
     private func stravaStatus(_ file: URL) -> some View {
-        let name = ui.lastRideName
+        let name = RideNames.name(of: file)
         if !strava.isConnected {
             if let why = strava.message {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)

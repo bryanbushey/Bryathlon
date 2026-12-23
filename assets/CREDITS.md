@@ -34,3 +34,7 @@
   (https://www.govdata.de/dl-de/by-2-0), from https://geobasis-rlp.de. Averaged to 5 m, sampled every ~20 m along the
   track (bridge decks interpolated) and smoothed; terrain resampled to a 25 m grid about 9.5 km across.
 - No game, sim or mod assets of the Nürburgring are used; the buildings, trees and barriers are drawn by the app.
+
+# Music credits
+
+- `menu-music/`: original tunes made in code for Bryathlon by `scripts/menu-music.swift`. No samples, recordings or existing music.

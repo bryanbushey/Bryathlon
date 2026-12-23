@@ -43,6 +43,20 @@ final class RideRecorder: ObservableObject {
     /// The last stop(save: true) couldn't write its file.
     private(set) var saveFailed = false
 
+    /// The end-of-ride pop-up is open: the ride is paused and waits for Save, Discard or Keep riding.
+    @Published private(set) var ending = false
+    /// The ride's name, typed in the pop-up. Also its name on Strava.
+    @Published var title = "" {
+        didSet { if ending, let d = draft { RideNames.set(savedTitle, for: d, unfinished: true) } }
+    }
+    @Published private(set) var saveError: String?
+    /// What the ride is called unless the rider types something else.
+    var defaultTitle: () -> String = { RideNames.standard }
+    /// The pop-up paused or resumed the ride: the workout does the same.
+    var onEndingPause: (() -> Void)?
+    private var draft: URL?     // the ride's file while the pop-up is open
+    private var resumeAfterEnding = false
+
     let trainer: TrainerConnection
     let hr: HeartRateMonitor
     let powerMeter: PowerMeterConnection
@@ -63,7 +77,7 @@ final class RideRecorder: ObservableObject {
     private var lastTick = Date()
     private var awake: NSObjectProtocol?
 
-    static let ridesFolder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    static let ridesFolder = Snapshots.folder?.appendingPathComponent("rides") ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("BikeTrain/rides")
 
     /// The newest saved ride, so one that didn't reach Strava can still be sent after the app was closed.
@@ -124,6 +138,7 @@ final class RideRecorder: ObservableObject {
         powerTrace = []
         lastSaved = nil
         message = nil
+        title = ""
         manuallyPaused = false
         autoPaused = false
         state = .waiting
@@ -132,7 +147,6 @@ final class RideRecorder: ObservableObject {
                                                       reason: "Recording a ride")
     }
 
-    /// Stops recording. `save: true` writes the .FIT file to Documents/BikeTrain/rides.
     /// PAUSE / RESUME (lower-left button or Space).
     func togglePause() {
         guard state == .recording else { return }
@@ -151,35 +165,110 @@ final class RideRecorder: ObservableObject {
         }
     }
 
+    // MARK: Ending
+
+    /// STOP was pressed: pauses the ride and opens the pop-up (RideEnd.swift). The ride is written to disk right away,
+    /// so nothing is lost if the app closes before the rider picks Save.
+    func beginEnding() {
+        guard state == .recording, !ending else { return }
+        if title.isEmpty { title = defaultTitle() }
+        resumeAfterEnding = !manuallyPaused
+        if resumeAfterEnding { togglePause(); onEndingPause?() }
+        ending = true
+        do { _ = try writeRide(unfinished: true) } catch { saveError = Self.couldNotSave(error) }
+    }
+
+    /// Back to the ride from the pop-up, as it was before STOP.
+    func keepRiding() {
+        guard ending else { return }
+        ending = false
+        saveError = nil
+        if let d = draft { try? FileManager.default.removeItem(at: d) }   // written again at the next STOP
+        draft = nil
+        RideNames.clearUnfinished()
+        if resumeAfterEnding, manuallyPaused { togglePause(); onEndingPause?() }
+    }
+
+    /// Ends the ride. `save: true` writes the .FIT file to Documents/BikeTrain/rides under the typed name; if that fails,
+    /// the ride stays open with the pop-up saying why. `save: false` moves what was written to the Trash.
     func stop(save: Bool) {
+        saveFailed = false
+        if state == .recording {
+            if !save {
+                message = trashDraft() ? "Ride discarded. The file is in the Trash." : "Ride discarded."
+            } else if longEnough {
+                do {
+                    lastSaved = try writeRide(unfinished: false)
+                    message = "Saved “\(savedTitle)”"
+                } catch {
+                    saveFailed = true
+                    beginEnding()
+                    saveError = Self.couldNotSave(error)
+                    return
+                }
+            } else {
+                message = "Ride too short to save."
+            }
+        }
         manuallyPaused = false
         autoPaused = false
-        saveFailed = false
+        ending = false
+        saveError = nil
+        draft = nil
+        title = ""
         trainer.stopSimulation()
-        if state == .waiting { // never set off: nothing to save
-            state = .idle
-            if let a = awake { ProcessInfo.processInfo.endActivity(a) }
-            awake = nil
-            return
-        }
-        guard state == .recording else { return }
         state = .idle
         if let a = awake { ProcessInfo.processInfo.endActivity(a) }
         awake = nil
-        guard save else { message = "Ride discarded."; return }
-        guard samples.count >= 10 else { message = "Ride too short to save."; return }
-        do {
-            try FileManager.default.createDirectory(at: Self.ridesFolder, withIntermediateDirectories: true)
-            let f = DateFormatter()
-            f.dateFormat = "yyyy-MM-dd_HHmm"
-            let url = Self.ridesFolder.appendingPathComponent("Bryathlon_\(f.string(from: startDate ?? Date())).fit")
-            try FITWriter.encode(samples: samples, movingSeconds: movingSeconds).write(to: url)
-            lastSaved = url
-            message = "Saved \(url.lastPathComponent)"
-        } catch {
-            saveFailed = true
-            message = "Could not save the ride: \(error.localizedDescription)"
+    }
+
+    /// Fewer than 10 seconds isn't worth a file.
+    var longEnough: Bool { samples.count >= 10 }
+
+    /// The typed name on one line, or the usual one if the field was left empty.
+    private var savedTitle: String {
+        let t = title.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        return t.isEmpty ? defaultTitle() : t
+    }
+
+    private func writeRide(unfinished: Bool) throws -> URL {
+        try FileManager.default.createDirectory(at: Self.ridesFolder, withIntermediateDirectories: true)
+        let url = draft ?? newFile()
+        try FITWriter.encode(samples: samples, movingSeconds: movingSeconds).write(to: url, options: .atomic)
+        draft = url
+        RideNames.set(savedTitle, for: url, unfinished: unfinished)
+        return url
+    }
+
+    /// Named after the start time; a second ride in the same minute gets "_2" instead of replacing the first.
+    private func newFile() -> URL {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd_HHmm"
+        let base = "Bryathlon_\(f.string(from: startDate ?? Date()))"
+        var url = Self.ridesFolder.appendingPathComponent("\(base).fit"), n = 2
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = Self.ridesFolder.appendingPathComponent("\(base)_\(n).fit")
+            n += 1
         }
+        return url
+    }
+
+    /// True if the ride's file went to the Trash.
+    private func trashDraft() -> Bool {
+        defer { RideNames.clearUnfinished() }
+        guard let d = draft else { return false }
+        if Snapshots.folder == nil, (try? FileManager.default.trashItem(at: d, resultingItemURL: nil)) != nil { return true }
+        try? FileManager.default.removeItem(at: d)
+        return false
+    }
+
+    private static func couldNotSave(_ e: Error) -> String { "Could not save the ride: \(e.localizedDescription)" }
+
+    /// Called once after launch: shows a ride whose pop-up was still open when the app closed.
+    func showUnfinishedRide() {
+        guard state == .idle, lastSaved == nil, let url = RideNames.takeUnfinished() else { return }
+        lastSaved = url
+        message = "Bryathlon closed before you chose, so it saved “\(RideNames.name(of: url))”"
     }
 
     // MARK: Ticking

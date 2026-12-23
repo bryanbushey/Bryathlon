@@ -492,14 +492,16 @@ do {
     check(app.open(press) == nil && app.open(sent.dropLast() + [sent.last! ^ 1]) == nil, "plain or damaged messages aren't decrypted")
 }
 
-// Group ride: 21-speed gearing, drafting
+// Group ride: 24-speed gearing, drafting
 do {
     let g = Gearing.gears
-    check(g.count == 21, "21 gears")
-    check(zip(g, g.dropFirst()).allSatisfy { $1.ratio / $0.ratio > 1.09 }, "every shift is a step you can feel")
-    check(g[0].ratio == 1 && g[20].ratio > 6.5, "hardest gear well past the old 4.2 (\(g[20].label))")
-    var gear = Gearing(index: 20)
-    check(!gear.shift(harder: true) && gear.number == 21, "can't shift past the hardest gear")
+    check(g.count == 24, "24 gears")
+    check(zip(g, g.dropFirst()).allSatisfy { $1.ratio > $0.ratio }, "every shift goes the right way")
+    check(g[0].label == "36 × 30" && g[23].label == "52 × 11" && abs(g[23].ratio - 4.727) < 0.001, "the Canyon's easiest and hardest gears")
+    check(GapText.text(metres: -91.4, imperial: true) == "300 ft" && GapText.text(metres: 92, imperial: true) == "0.06 mi"
+          && GapText.text(metres: 40, imperial: false) == "40 m" && GapText.text(metres: 1500, imperial: false) == "1.50 km", "gap in feet, then miles")
+    var gear = Gearing(index: 23)
+    check(!gear.shift(harder: true) && gear.number == 24, "can't shift past the hardest gear")
     gear = Gearing(index: 0)
     check(!gear.shift(harder: false) && gear.shift(harder: true) && gear.number == 2, "shifting moves one gear")
     let mid = Gearing(index: 10)
@@ -584,6 +586,30 @@ do {
         check(shifted.rpm < hard.rpm - 3, "harder gear = slower, heavier legs (\(Int(hard.rpm)) to \(Int(shifted.rpm)) rpm)")
         print("slope gears, \(Int(kg)) kg trainer: 200 W \(Int(easy.rpm)) rpm, 260 W \(Int(hard.rpm)) rpm, +2 gears \(Int(shifted.rpm)) rpm, strength \(sim.strength)")
     }
+}
+
+// The Zwift Hub as measured: 1.5 s of nothing, then it eases to a new slope over 3 s. How long until a shift is felt?
+do {
+    func shiftTime(boosted: Bool) -> (seconds: Double, peak: Double, end: Double) {
+        var sim = GearSimulation(), slope = 0.0, queue: [Int] = [], out: [Double] = []
+        for k in 0..<(60 * 20) {
+            let dt = 0.05, v = 6.5
+            sim.observe(speedMps: v, cadence: 75, watts: nil, dt: dt)
+            var want = sim.sent
+            if k == 600 { sim.shifted() }
+            if k % 5 == 0 { want = sim.slope(forWatts: k < 600 ? 150 : 300, cadence: 75) }
+            if !boosted { want = k < 600 ? 60 : 310 }
+            queue.append(want)
+            if queue.count > 30 { slope += (Double(queue.removeFirst()) - slope) * dt / 3 }
+            if k >= 599 { out.append(slope) }
+        }
+        let a = out[0], b = out.last!
+        return (Double(out.firstIndex { ($0 - a) / (b - a) > 0.8 }!) * 0.05, (out.max()! - a) / (b - a), b)
+    }
+    let plain = shiftTime(boosted: false), quick = shiftTime(boosted: true)
+    print(String(format: "shift felt (80%%) after %.1f s, was %.1f s; overshoot %.0f%%", quick.seconds, plain.seconds, (quick.peak - 1) * 100))
+    check(quick.seconds < plain.seconds - 2.5, "shifts arrive sooner")
+    check(quick.peak < 1.05, "and don't overshoot at the pedals")
 }
 
 // The group ride's guest star hunting riders at 1.5 to 3 W/kg: flat, then rolling, then a pause.

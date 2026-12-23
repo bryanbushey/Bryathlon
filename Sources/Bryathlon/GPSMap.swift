@@ -7,6 +7,9 @@ struct GPSMap: View {
     let course: Course
     /// Where the rider is drawn in the 3D world right now (course metres). Read every frame, so the map glides with it.
     let position: () -> Double
+    /// Group rides: the pacer's place on the course and across the road. The guest star is never on the map.
+    var pacer: () -> (m: Double, lateral: Double)? = { nil }
+    var imperial = true
 
     /// Points per metre: the panel shows about 180 m of road ahead (roughly 20 s at 20 mph).
     private let scale = 0.75
@@ -16,8 +19,8 @@ struct GPSMap: View {
     var body: some View {
         let layout = LayoutCache.layout(course)
         TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
-            let m = position()
-            Canvas { ctx, size in draw(ctx, size, layout, m) }
+            let m = position(), p = pacer()
+            Canvas { ctx, size in draw(ctx, size, layout, m, p) }
         }
         .background(
             LinearGradient(colors: course.scenery == .parkland
@@ -28,7 +31,7 @@ struct GPSMap: View {
         .accessibilityLabel("Map of the road ahead")
     }
 
-    private func draw(_ ctx: GraphicsContext, _ size: CGSize, _ layout: CourseLayout, _ m: Double) {
+    private func draw(_ ctx: GraphicsContext, _ size: CGSize, _ layout: CourseLayout, _ m: Double, _ pacer: (m: Double, lateral: Double)?) {
         guard layout.count > 1 else { return }
         let me = layout.pose(at: m)
         let h = Self.heading(layout, at: m)
@@ -98,6 +101,8 @@ struct GPSMap: View {
         ctx.fill(arrow, with: .color(Color(red: 1, green: 0.42, blue: 0.2)))
         ctx.stroke(arrow, with: .color(.white), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
 
+        if let pacer { drawPacer(ctx, size, layout, from: m, pacer, map) }
+
         // Compass: north is -z, so on the map it points (-fx, -fz) in (right, forward) terms.
         let c = CGPoint(x: 24, y: 24)
         let north = CGVector(dx: -fx, dy: fz)   // screen direction, y down
@@ -110,6 +115,45 @@ struct GPSMap: View {
         needle.closeSubpath()
         ctx.fill(needle, with: .color(.red))
         ctx.draw(Text("N").font(.system(size: 11, weight: .heavy)).foregroundColor(.white), at: c)
+    }
+
+    /// The pacer as a blue dot, or, once off the map, an arrow where the road towards them leaves it. Both carry the
+    /// distance along the road. (Pointing straight at them would mislead: on a circuit, a rider ahead can be behind you
+    /// as the crow flies.)
+    private func drawPacer(_ ctx: GraphicsContext, _ size: CGSize, _ layout: CourseLayout, from m: Double,
+                           _ pacer: (m: Double, lateral: Double), _ map: (Double, Double) -> CGPoint) {
+        let blue = GroupPacePanel.pacerBlue
+        let gap = pacer.m - m
+        let tag = PacerTag(ctx, gap: gap, imperial: imperial, fontSize: 13)
+
+        let p = layout.pose(at: pacer.m, lateral: pacer.lateral)
+        let dot = map(p.x, p.z)
+        if CGRect(origin: .zero, size: size).insetBy(dx: 7, dy: 7).contains(dot) {
+            let r = CGRect(x: dot.x - 7, y: dot.y - 7, width: 14, height: 14)
+            ctx.fill(Path(ellipseIn: r), with: .color(blue))
+            ctx.stroke(Path(ellipseIn: r), with: .color(.white), lineWidth: 2)
+            let side: CGFloat = dot.x > size.width * 0.6 ? -1 : 1
+            tag.draw(CGPoint(x: dot.x + side * (tag.size.width / 2 + 27), y: max(dot.y, 52 + tag.size.height / 2)), in: size)   // clear of the grade and the compass
+            return
+        }
+
+        // Follow the road towards the pacer until it leaves the map.
+        let edge = CGRect(origin: .zero, size: size).insetBy(dx: 18, dy: 18)
+        let way = gap > 0 ? 1.0 : -1.0
+        var last = map(layout.pose(at: m).x, layout.pose(at: m).z), at = last
+        for d in stride(from: 4.0, through: max(abs(gap), 4), by: 4) {
+            let q = layout.pose(at: m + way * d)
+            last = at; at = map(q.x, q.z)
+            if !edge.contains(at) { break }
+        }
+        let len = max(hypot(at.x - last.x, at.y - last.y), 0.01)
+        let u = CGVector(dx: (at.x - last.x) / len, dy: (at.y - last.y) / len)
+        var tip = CGPoint(x: min(max(at.x, edge.minX), edge.maxX), y: min(max(at.y, edge.minY), edge.maxY))
+        if tip.y < 50 { tip.x = min(max(tip.x, 58), size.width - 92) }   // clear of the compass and the grade
+        PacerTag.arrow(ctx, at: tip, direction: u)
+        // The words go on the inside of the arrow: below it at the top of the map, else beside it.
+        if tip.y < 50 { tag.draw(CGPoint(x: tip.x, y: tip.y + 27), in: size) }
+        else { tag.draw(CGPoint(x: tip.x + (tip.x < size.width / 2 ? 1 : -1) * (tag.size.width / 2 + 21), y: tip.y), in: size) }
     }
 
     /// Direction of travel averaged over the 20 m around the rider, so the map swings through corners instead of twitching.

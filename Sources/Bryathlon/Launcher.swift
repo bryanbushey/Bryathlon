@@ -18,6 +18,7 @@ final class Engine {
     let strava = StravaAccount()
     let group: GroupRide
     let groupWorld = GroupRideWorld()
+    let sounds = BikeSounds()
     private(set) var world: WorldController!   // set by `addWorld`, before the main window opens
 
     init(settings: UserSettings) {
@@ -32,11 +33,15 @@ final class Engine {
     func addWorld(rider: RiderModel) {
         let world = WorldController(rider: rider)
         self.world = world
-        KeyboardControls.install(trainer: trainer, player: player)
+        KeyboardControls.install(trainer: trainer, player: player, ride: ride, settings: settings)
         world.setCourse(settings.course)
         world.feed = { [ride] in (ride.liveCourseM, ride.speedMps, Double(ride.cadence ?? 0)) }
         // The workout begins when the rider sets off, not when START is pressed.
         ride.onSetOff = { [player] in if player.workout != nil { player.start() } }
+        ride.defaultTitle = { [player] in player.workout.map { "Bryathlon: \($0.name)" } ?? RideNames.standard }
+        ride.onEndingPause = { [ride, player] in
+            if player.isActive, player.manuallyPaused != ride.manuallyPaused { player.togglePause() }
+        }
         // Free ERG: one press = one step. During a workout: ±1% bias.
         click.onPress = { [player] button in player.nudge(up: button == .plus) }
         // Group ride: pacer + bunch in the world, drafting into the bike physics, +/- shift gears.
@@ -45,10 +50,12 @@ final class Engine {
         ride.draftFactor = { [group] in group.active ? group.draftFactor : 1 }
         ride.gearsActive = { [group] in group.active }
         player.gearShift = { [group] up in group.shift(harder: up) }
-        world.onFrame = { [group, groupWorld, weak world, settings] layout, m, dt in
+        groupWorld.pacerTagBeyondM = PacerMarker.rangeM
+        world.onFrame = { [group, groupWorld, ride, sounds, weak world, settings] layout, m, dt in
             group.update(dt: dt, userM: m, course: settings.course)
             groupWorld.update(group.active ? group.riders : [], layout: layout, userM: m, userLateral: group.userLateral, dt: dt)
             world?.riderLateral = group.active ? group.userLateral : -1.4
+            sounds.update(ride: ride, group: group, userM: m, level: settings.soundLevel)
         }
     }
 }
@@ -141,6 +148,8 @@ enum Splash {
         "Saddle up!", "No red lights!", "Cadence is just a number!", "Attack on the climb!",
         "Hydrate!", "Even the pacer gets tired!", "Aero is everything!", "Socks: exactly the right height!",
         "20.8 km of regret!", "Technically a bike ride!",
+        "Touch grass", "This isn't the pool...", "Don't try to catch Pogi", "I bet you can't catch Pogi",
+        "Enjoy your Z2 vacation", "No days off!", "I hope you don't have to pee",
     ]
 
     /// A random line, never the same as last time.

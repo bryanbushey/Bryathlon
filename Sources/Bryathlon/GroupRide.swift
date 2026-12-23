@@ -4,7 +4,7 @@ import Foundation
 import TrainerCore
 
 /// Group ride: a bright blue pacer holding a set W/kg, 19 riders in a bunch around it (see Peloton), drafting that
-/// lowers your air drag when you sit in, and 21 virtual gears shifted with the Click (the Zwift Cog has no real gears).
+/// lowers your air drag when you sit in, and 24 virtual gears shifted with the Click (the Zwift Cog has no real gears).
 ///
 /// Resistance follows the gear you're in: it matches what the road needs at the speed your gear
 /// and cadence drive the bike (see Gearing.targetPower). You start in the gear that holds the pacer's speed at 85 rpm.
@@ -27,8 +27,6 @@ final class GroupRide: ObservableObject {
     @Published private(set) var active = false
     @Published private(set) var gearing = Gearing(index: 10)
     @Published private(set) var draftPercent = 0          // drag saved, 0–50
-    @Published private(set) var pacerGapM = 0.0            // pacer ahead of you (+) or behind (−)
-    @Published private(set) var inGroup = 0                // riders within 15 m of you (the guest star is left out: no clues)
 
     /// Smoothed share of solo drag you feel; the ride recorder reads it every tick.
     private(set) var draftFactor = 1.0
@@ -48,7 +46,7 @@ final class GroupRide: ObservableObject {
     private var feltGrade = 0.0   // the road's grade × hill feel, eased: a trainer can't jump to a climb at once
     private var gearSim = GearSimulation()
     private let file = DebugLog("gears")
-    private var lastLog = 0.0
+    private var lastLog = 0.0, lastShift = -60.0
     private var clock = 0.0
     private var lastPublish = 0.0, lastSend = 0.0, lastResend = 0.0
     private var rng = SeededRNG(seed: 0x6E0_0B1E)
@@ -90,7 +88,7 @@ final class GroupRide: ObservableObject {
         for r in peloton.bunch { riders.append(Rider(m: m + 9 + r.along, lateral: r.lateral, speed: 0, cadence: 0)) }
         riders.append(Rider(m: m + StarRider.lair, lateral: peloton.star.lateral, speed: 0, cadence: 0))
         userLateral = peloton.you.lateral
-        clock = 0; lastSend = -1; lastPublish = -1; lastResend = 0   // or a second group ride would send nothing until the clock caught up
+        clock = 0; lastShift = -60; lastSend = -1; lastPublish = -1; lastResend = 0   // or a second group ride would send nothing until the clock caught up
         gearing = .closest(to: pacerBike.steadySpeed(watts: pacerWkg * settings.weightKg), cadence: 85)
         feltGrade = (ride?.grade ?? 0) * settings.hillFeel
         draftFactor = 1
@@ -128,7 +126,11 @@ final class GroupRide: ObservableObject {
     /// Click / keyboard / on-screen +/−. Returns true if handled (group ride running).
     func shift(harder: Bool) -> Bool {
         guard active else { return false }
-        gearing.shift(harder: harder)
+        if gearing.shift(harder: harder) {
+            gearSim.shifted()
+            lastShift = clock
+            file.write("shift to gear \(gearing.number) (\(gearing.gear.label))")
+        }
         player?.gearText = gearText
         lastSend = -1 // send the new resistance right away
         return true
@@ -187,19 +189,17 @@ final class GroupRide: ObservableObject {
             trainer.simulate(gradeHundredths: slope, resend: resend)
             lastSend = clock
             if resend { lastResend = clock }
-            if clock - lastLog > 2 {
+            if clock - lastLog > (clock - lastShift < 8 ? 0.4 : 2) {   // closely after a shift, to see how fast the trainer follows
                 lastLog = clock
-                file.write(String(format: "gear %d, %.0f rpm, %d W, wants %.0f W, slope %.2f%%, strength %.2f, road %.1f m/s, trainer %.1f km/h",
+                file.write(String(format: "gear %d, %.0f rpm, %d W, wants %.0f W, slope %.2f%%, strength %.2f, road %.1f m/s, trainer %.1f km/h, reply %.2f s",
                                   gearing.number, cadence, trainer.powerW ?? 0, gearWatts(roadSpeed: ride.speedMps, cadence: cadence),
-                                  Double(slope) / 100, gearSim.strength, ride.speedMps, trainer.speedKmh ?? 0))
+                                  Double(slope) / 100, gearSim.strength, ride.speedMps, trainer.speedKmh ?? 0, trainer.replyS))
             }
         }
 
         if clock - lastPublish > 0.25 {
             lastPublish = clock
             draftPercent = Int(((1 - draftFactor) * 100).rounded())
-            pacerGapM = riders[0].m - userM
-            inGroup = riders.dropLast().filter { abs($0.m - userM) < 15 }.count
         }
     }
 

@@ -85,6 +85,12 @@ to `Splash.lines`) and **Start Riding** (or Return). That builds the rider, the 
 to the main window. Each step's share of the bar is how long it took last time (`launchTimes` in the app's defaults).
 The trainer, strap and Click start connecting when you press Start Riding, not before.
 
+STOP pauses the ride and opens a pop-up (`RideEnd.swift`): the ride's name, a big SAVE, and small Keep riding and Discard buttons.
+Return saves and Escape keeps riding. The name is also the one sent to Strava; it is kept in `rides/ride-names.json`, and file names stay
+date-based. The ride is written to disk as soon as the pop-up opens, so if the app closes it is on the home screen next time. Discard
+asks once more and moves the file to the Trash. Rides under 10 seconds end without the pop-up. Snapshot runs (`BRYATHLON_SNAPSHOTS`)
+use their own rides folder and never read the Strava sign-in or upload.
+
 ⌘Q quits. During a ride it asks first (keep riding, save and quit, or quit without saving), because a ride is only in
 memory until it is saved. Don't use `.commandsRemoved()` on the windows: it removes the whole menu bar, Quit included.
 
@@ -110,6 +116,24 @@ sent the map's grade as you ride, so the Uphill at Lime Rock gets heavier and th
 in Settings scales the grade (default 50%, like Zwift's trainer difficulty); during a free ride the +/- buttons and
 the Click step it by 25%. Workouts stay in ERG: the target power wins, as in Zwift.
 
+## Menu music
+
+"Breakaway" loops on the launcher and home screen. It fades out when a ride starts, when you switch to another app or when no window
+is open, and comes back afterwards. Settings has Off, Quiet, Medium (the default) and Loud, and music from other apps keeps playing.
+
+It is original and made in code, with no recordings: `scripts/menu-music.swift` composes it, `MenuMusic.swift` plays it. The app uses
+`assets/menu-music/breakaway-tight.m4a`; `breakaway.m4a` is the first version, with echo and claps, kept but not in the app.
+
+## Bike sounds
+
+During a ride you hear your own bike: the chain's whirr and pedal strokes follow your cadence, the tires follow your speed, and
+the freewheel purrs quietly when you roll without pedalling. In a group ride the riders within 30 m are heard too, from their own side
+and quieter with distance. Pogi makes no sound until he is level with you, so he can still sneak up. Settings has Off, Quiet,
+Medium (the default) and Loud, and **M** turns the sound off and on while riding. Music from other apps keeps playing.
+
+It is all made in code, with no recordings: `BikeSynth.swift` makes the sound, `BikeSounds.swift` decides who is heard and plays it.
+`scripts/render-sounds.sh [file.m4a]` renders a 40-second demo to `build/bike-sounds.m4a` without starting the app.
+
 ## Home background
 
 `assets/home-background.jpg` (Mirror Lake, Lake Placid; CC BY-SA 4.0, credit in `assets/CREDITS.md` and on screen) is copied into the app by `make-app.sh`. Replace that file to change the photo; delete it to go back to the plain blue gradient.
@@ -129,30 +153,36 @@ In the workout picker choose **Group pacer ride** and set the pacer's W/kg (0.5�
 blue one with the PACER tag holds that W/kg on the course's real grades. The other 19 form a
 bunch around it and trade places as they go.
 
-- **Tadej Pogačar** hunts you: he lurks about 35 m behind for a random 45 to 150 seconds, comes past at his Zone 2 pace, and once he's
+- **Pogi** (Tadej Pogačar) hunts you: he lurks about 35 m behind for a random 45 to 150 seconds, comes past at his Zone 2 pace, and once he's
   200 m up the road drifts back behind you to do it again. Go harder to catch him and he attacks: 17 seconds from 880 W
   fading to threshold, then at least 90 seconds to recover, three times at most per hunt. (Shape from Cyclingnews' analysis
   of his attack on the Peyresourde.) His live W/kg is in small text under his name. The screen never says where he is. He wears the world
   champion's white UAE jersey, name overhead. Zone 2 is 330 W (5 W/kg at 66 kg): he told
   Peter Attia's podcast 320 to 340 W on hilly rides. His threshold is 415 W, BikeRadar's estimate. Numbers and logic are in `StarRider.swift`.
 - **Steering:** nobody steers, so the game places everyone across the road, you included (`Peloton.swift`). Two riders make a
-  single file: come up behind Tadej and you tuck in on his wheel. The bunch is a teardrop about 18 m long: one rider leads, it widens to
+  single file: come up behind Pogi and you tuck in on his wheel. The bunch is a teardrop about 18 m long: one rider leads, it widens to
   four abreast and narrows to the last wheel. Ride into it and you get a place. To pass, a rider swings out and moves back in
-  once clear. Your place along the road still comes only from your watts. Riders between you and the camera fade out.
-- **Group pace:** the blue Slower and Faster buttons on the ride screen change the pacer's W/kg by 0.1 while you ride. The
+  once clear. Your place along the road still comes only from your watts. Riders close behind stay solid, even half in frame.
+- **Group pace:** the blue Slower and Faster buttons at the top left of the ride screen change the pacer's W/kg by 0.1 while you ride. The
   whole bunch speeds up or slows down over several seconds and your gear stays put. They are on screen only: the Click
   and the +/− keys always shift gears.
 - **Drafting:** sitting on a wheel cuts your air drag by about a third, and a full bunch by up to half. Your speed
-  comes from the same physics as solo, so 2.0 W/kg in the bunch is about 22 mph on the flat (vs about 19 mph solo). The HUD shows the draft %, the gap to the pacer and how many riders are near you.
-- **Gears, not ERG:** 21 gears from 1.0 to 6.7 wheel turns per pedal turn, each shift 10% (Zwift's hardest is about 5.5). Click +/−, the +/− keys and the on-screen
+  comes from the same physics as solo, so 2.0 W/kg in the bunch is about 22 mph on the flat (vs about 19 mph solo). A draft bar sits under the watts (full = the 50% cut,
+  green once you're in a draft).
+  The map shows the pacer as a blue dot with the distance (feet to 300 ft, then miles). Off the map, an arrow marks which way
+  along the road they are. Within 300 ft the ride view marks them too, with an arrow at the edge when they're out of sight.
+- **Gears, not ERG:** 24 gears, copied from the Canyon Endurace CFR Di2: 52/36 chainrings with an 11-30 cassette, from 36 × 30
+  (1.2 wheel turns per pedal turn) to 52 × 11 (4.7). The chainrings overlap, so six of the shifts are tiny, as on the real bike.
+  Click +/−, the +/− keys and the on-screen
   buttons shift. The trainer runs in slope simulation (FTMS 0x11), so the gear sets how heavy the pedals are and your
   effort sets the watts. `GearSimulation.swift` works out the slope that makes the trainer feel like the chosen gear:
   what the road needs (with the draft and the hill, scaled by Hill feel) at the speed your gear and cadence drive the
   bike, plus a little extra while the bike gets up to that speed. It learns the trainer's physical gear and how strong
   its slopes are from its speed and power readings in the first half minute or so. You start in the gear that holds
-  the pacer's speed at 85 rpm. Descents keep half of the flat road's resistance, so the pedals never go slack.
+  the pacer's speed at 85 rpm. The Zwift Hub takes seconds to follow a new slope, so changes are sent a little too strong at
+  first to arrive sooner. Descents keep half of the flat road's resistance, so the pedals never go slack.
 - **Logs:** `~/Library/Logs/Bryathlon/click.log` has every message to and from the Click, and `gears.log` the gear, cadence,
-  watts and slope every 2 seconds of a group ride. Look there first if shifting or resistance feels wrong.
+  watts, slope and trainer reply time every 2 seconds of a group ride (more often after a shift). Look there first if shifting or resistance feels wrong.
 - Pausing (button or auto-pause) holds the whole group until you go again. Group rides are free rides, so any
   workout you selected is cleared.
 - `scripts/render-group.sh` renders the bunch offscreen.

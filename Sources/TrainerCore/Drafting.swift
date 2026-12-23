@@ -3,6 +3,11 @@ import Foundation
 /// How much air drag a rider saves behind others. Directly on a wheel (~1 m back, same line) about a third;
 /// it fades over a few metres and with sideways offset. Being inside a bunch adds a little more (up to half).
 public enum Drafting {
+    /// The most drag you can save, deep in a bunch.
+    public static let maxSaving = 0.5
+    /// Less than this is only the air stirred by riders around you, not a draft.
+    public static let noticeable = 0.08
+
     public struct Neighbour: Sendable {
         /// Metres the other rider is ahead of you (positive = in front).
         public var ahead: Double
@@ -23,6 +28,6 @@ public enum Drafting {
             if o.ahead > -2, o.ahead < 18, abs(o.lateral) < 3.5 { bunch += 1 }
         }
         let shelter = wheel + min(Double(bunch) * 0.012, 0.14) * (wheel > 0.05 ? 1 : 0.4)
-        return 1 - min(shelter, 0.5)
+        return 1 - min(shelter, maxSaving)
     }
 }

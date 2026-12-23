@@ -11,8 +11,7 @@ public struct StarRider: Sendable {
     // 330 W: he told Peter Attia's podcast (2024) 320 to 340 W on a hilly ride, less on the flat. At 66 kg that is 5 W/kg.
     // His threshold, 415 W, is BikeRadar's estimate (2025) from ride data shared in late 2024; he doesn't publish an official figure.
     // Height: BikeRadar, 2025.
-    public static let name = "Tadej Pogačar"
-    public static let shortName = "POGAČAR"
+    public static let name = "Pogi"   // his name everywhere in the app
     public static let kg = 66.0
     public static let zone2W = 330.0, thresholdW = 415.0
     /// His attack, shaped on the one Cyclingnews analysed on the Peyresourde: 17 s, peaking at 880 W, averaging 643 W.

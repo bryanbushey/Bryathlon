@@ -50,6 +50,19 @@ struct SettingsView: View {
                     Text("Free rides: the trainer feels the map's climbs").font(.caption).foregroundStyle(Theme.subtext)
                 }
                 HStack {
+                    label("Bike sounds")
+                    PillPicker(label: "Bike sounds", selection: $settings.soundLevel,
+                               options: [PillOption(value: 0, title: "Off"), PillOption(value: 0.3, title: "Quiet"),
+                                         PillOption(value: UserSettings.mediumSound, title: "Medium"), PillOption(value: 1, title: "Loud")])
+                    Text("M key while riding").font(.caption).foregroundStyle(Theme.subtext)
+                }
+                HStack {
+                    label("Menu music")
+                    PillPicker(label: "Menu music", selection: $settings.menuMusicLevel,
+                               options: [PillOption(value: 0, title: "Off"), PillOption(value: 0.22, title: "Quiet"),
+                                         PillOption(value: MenuMusic.mediumLevel, title: "Medium"), PillOption(value: 1, title: "Loud")])
+                }
+                HStack {
                     label("Name on workouts")
                     TextField("Author", text: $settings.author).textFieldStyle(.roundedBorder).frame(width: 200)
                 }

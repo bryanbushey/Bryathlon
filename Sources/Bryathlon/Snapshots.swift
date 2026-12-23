@@ -64,13 +64,14 @@ enum Snapshots {
             (1.0, { ui.showWorkouts = true }),
             (1.5, { save("9-workouts", sheet: true); ui.showWorkouts = false }),
             (1.0, { world.demo = false; ride.simulate = true; ride.start() }),
-            (8.0, {
+            (14.0, {
                 save("8-ride", sheet: false)
                 try? world.snapshot().tiffRepresentation.flatMap { NSBitmapImageRep(data: $0)?.representation(using: .png, properties: [:]) }?
                     .write(to: folder.appendingPathComponent("8-ride-world.png"))
                 print("saved 8-ride-world.png")
-                ride.stop(save: false)
+                ride.beginEnding()
             }),
+            (1.5, { save("10-ride-end", sheet: false); ride.stop(save: false) }),
             (1.0, {
                 UserDefaults.standard.set(previousWorkout, forKey: "lastWorkout")
                 NSApp.terminate(nil)

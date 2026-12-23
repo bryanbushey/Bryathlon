@@ -20,9 +20,11 @@ final class GroupRideWorld {
     private var models: [RiderModel] = []
     private var cranks: [Double] = []
     private var wheels: [Double] = []
-    private var shown: [Double] = []         // 1 = solid, 0 = faded out of the camera's way
     private var leans: [Double] = []
     private var starTag: SCNNode?
+    private var pacerTag: SCNNode?
+    /// The ride view marks a pacer this close itself (see PacerMarker), so the floating name steps aside.
+    var pacerTagBeyondM = 0.0
     private let starPower = SCNNode()        // his live W/kg, small, under his name
     private var starPowerText = "", starPowerAge = 1.0
     let root = SCNNode()
@@ -81,10 +83,9 @@ final class GroupRideWorld {
             models.append(m)
             cranks.append(Double(i) * 0.7)
             wheels.append(0)
-            shown.append(1)
             leans.append(0)
         }
-        addTag("PACER", color: NSColor(red: 0.35, green: 0.85, blue: 1.0, alpha: 1), to: models[0].node)
+        pacerTag = addTag("PACER", color: NSColor(red: 0.35, green: 0.85, blue: 1.0, alpha: 1), to: models[0].node)
         starTag = addTag(StarRider.name.uppercased(), color: NSColor(red: 1.0, green: 0.84, blue: 0.2, alpha: 1), to: models[Self.starIndex].node, lift: 0.8)   // clear of the PACER tag
         starTag?.childNodes.first?.position.y = 0.76            // room for the W/kg between the name and the arrow
         starPower.position = SCNVector3(0, 0.44, 0)
@@ -186,6 +187,7 @@ final class GroupRideWorld {
         }
         if models.isEmpty { build() }
         root.isHidden = false
+        pacerTag?.isHidden = abs(riders[0].m - userM) <= pacerTagBeyondM
         // His name grows with distance, so it can still be read when he's off the front.
         if riders.count > Self.starIndex {
             let away = abs(riders[Self.starIndex].m - userM)
@@ -196,13 +198,7 @@ final class GroupRideWorld {
             let node = models[i].node
             // Only draw (and animate) riders near you.
             guard abs(r.m - userM) < 220 else { node.isHidden = true; continue }
-            // Whoever rides between you and the chase camera would fill the screen, so they fade out. Not the guest star:
-            // seeing him come by is the point.
-            let behind = userM - r.m
-            let inTheWay = i != Self.starIndex && behind > 1.7 && behind < 6 && abs(r.lateral - userLateral) < 1.4
-            shown[i] += max(-dt * 4, min(dt * 4, (inTheWay ? 0 : 1) - shown[i]))
-            node.opacity = shown[i]
-            node.isHidden = shown[i] < 0.01
+            node.isHidden = false   // riders close behind stay solid, even half in frame, rather than fading out
             let p = layout.pose(at: r.m, lateral: r.lateral)
             let ahead = layout.pose(at: r.m + 1.5, lateral: r.lateral)
             let pitch = atan2(ahead.y - p.y, 1.5)

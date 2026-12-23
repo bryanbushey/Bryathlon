@@ -70,6 +70,9 @@ final class TrainerConnection: NSObject, ObservableObject {
     private var controlPoint: CBCharacteristic?
     private var controlReady = false // indications on 0x2AD9 are enabled
     private var queue = ControlQueue()
+    private var writtenAt = Date()
+    /// How long the trainer took to answer the last command (s), for the ride log.
+    private(set) var replyS = 0.0
     private var writeToken = 0
     private var notPermittedRetries = 0
     private var powerRange: PowerRange?
@@ -199,6 +202,7 @@ final class TrainerConnection: NSObject, ObservableObject {
     private func write(_ command: ControlPointCommand) {
         guard let trainer, let controlPoint else { queue.reset(); return }
         trainer.writeValue(command.bytes, for: controlPoint, type: .withResponse)
+        writtenAt = Date()
         writeToken += 1
         let token = writeToken
         // If the trainer never answers, don't let the queue stall.
@@ -216,6 +220,7 @@ final class TrainerConnection: NSObject, ObservableObject {
     private func handleControlResponse(_ data: Data) {
         guard let r = ControlPointResponse.parse(data) else { return }
         let sent = queue.inFlight
+        replyS = Date().timeIntervalSince(writtenAt)
         switch r.result {
         case .success:
             notPermittedRetries = 0

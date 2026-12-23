@@ -28,6 +28,10 @@ final class UserSettings: ObservableObject {
     @Published var hillFeel: Double { didSet { save("hillFeel", hillFeel) } }
     /// Workouts on the data-only screen (goal power and structure) instead of the 3D world.
     @Published var dataOnly: Bool { didSet { save("dataOnly", dataOnly) } }
+    /// How loud the bikes are during a ride (see BikeSounds): 0 = off, 1 = loudest.
+    @Published var soundLevel: Double { didSet { save("soundLevel", soundLevel) } }
+    /// The tune on the launcher and home screen (see MenuMusic): 0 = off, 1 = loudest.
+    @Published var menuMusicLevel: Double { didSet { save("menuMusicLevel", menuMusicLevel); MenuMusic.shared.refresh() } }
     var course: Course { Course.named(courseID) }
 
     init() {
@@ -44,9 +48,18 @@ final class UserSettings: ObservableObject {
         bikeID = d.string(forKey: "bikeID") ?? BikeStyle.stealth.id
         hillFeel = d.object(forKey: "hillFeel") as? Double ?? 0.5
         dataOnly = d.bool(forKey: "dataOnly")
+        soundLevel = d.object(forKey: "soundLevel") as? Double ?? Self.mediumSound
+        menuMusicLevel = d.object(forKey: "menuMusicLevel") as? Double ?? MenuMusic.mediumLevel
     }
 
     private func save(_ key: String, _ value: Any) { d.set(value, forKey: key) }
+
+    static let mediumSound = 0.6
+    private var levelBeforeMute = UserSettings.mediumSound
+    /// The M key during a ride: off, and back to what it was.
+    func toggleSound() {
+        if soundLevel > 0 { levelBeforeMute = soundLevel; soundLevel = 0 } else { soundLevel = levelBeforeMute }
+    }
 
     // MARK: Unit helpers
 
@@ -90,7 +103,6 @@ final class AppUI: ObservableObject {
     @Published var showMapSelect = false
     @Published var showWorkouts = false
     var wentFullScreen = false
-    var lastRideName = "Bryathlon Ride"   // Strava activity title for the last saved ride
     @Published var showBuilder = false
     /// 3D world (true) or the big-number dashboard (false).
     @Published var showWorld = UserDefaults.standard.object(forKey: "showWorld") as? Bool ?? true {

@@ -1,63 +1,36 @@
 import SwiftUI
 import TrainerCore
 
-/// Live group panel on the ride screen: the group's pace and its buttons, pacer, draft, gear.
-struct GroupRidePanel: View {
+/// The group's pace and its buttons, at the top left of the ride screen under the gear.
+/// Blue and worded, so it can't be mistaken for the gear +/−, which the Click also works.
+struct GroupPacePanel: View {
     @ObservedObject var group: GroupRide
-    @ObservedObject var settings: UserSettings
     @ObservedObject var trainer: TrainerConnection
+
+    static let pacerBlue = Color(red: 0, green: 0.56, blue: 1)
 
     var body: some View {
         if group.active {
-            HStack(spacing: 14) {
-                paceControl
-                divider
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Circle().fill(Self.pacerBlue).frame(width: 10, height: 10)
-                        Text("PACER").font(.system(size: 12, weight: .heavy))
+            VStack(spacing: 3) {
+                HStack(spacing: 10) {
+                    paceButton("SLOWER", "chevron.down", faster: false)
+                    VStack(spacing: 1) {
+                        Text("\(String(format: "%.1f", group.pacerWkg)) W/kg").font(Theme.number(24)).monospacedDigit()
+                        Text("group pace · \(group.pacerWatts) W").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.accent)
                     }
-                    Text(gapText).font(Theme.number(16)).monospacedDigit()
+                    .frame(maxWidth: .infinity)
+                    paceButton("FASTER", "chevron.up", faster: true)
                 }
-                divider
-                stat("\(group.draftPercent)%", "draft")
-                divider
-                stat("\(group.inGroup)", "riders near")
-                divider
-                VStack(spacing: 1) {
-                    Text("\(group.gearing.number)/\(group.gearing.count)").font(Theme.number(20)).monospacedDigit()
-                    Text(group.gearing.gear.label).font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.accent)
-                }
-                gearBar
+                .padding(.horizontal, 10).padding(.vertical, 8)
+                .background(HUD.panel, in: RoundedRectangle(cornerRadius: 8))
                 if let why = trainer.simRefused {
                     Text("Trainer refused gear resistance: \(why)").font(.system(size: 13, weight: .bold)).foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(HUD.panel, in: RoundedRectangle(cornerRadius: 8))
                 }
             }
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(Color.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
             .foregroundStyle(.white)
-        }
-    }
-
-    private var gapText: String {
-        let g = group.pacerGapM
-        if abs(g) < 4 { return "on the pacer" }
-        let d = settings.imperial ? String(format: "%.0f ft", abs(g) * 3.281) : String(format: "%.0f m", abs(g))
-        return g > 0 ? "\(d) up the road" : "\(d) behind you"
-    }
-
-    private static let pacerBlue = Color(red: 0, green: 0.56, blue: 1)
-
-    /// How hard the group rides. Blue and worded, so it can't be mistaken for the gear +/−, which the Click also works.
-    private var paceControl: some View {
-        HStack(spacing: 10) {
-            paceButton("SLOWER", "chevron.down", faster: false)
-            VStack(spacing: 1) {
-                Text("\(String(format: "%.1f", group.pacerWkg)) W/kg").font(Theme.number(20)).monospacedDigit()
-                Text("group pace · \(group.pacerWatts) W").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.accent)
-            }
-            .fixedSize()
-            paceButton("FASTER", "chevron.up", faster: true)
         }
     }
 
@@ -66,9 +39,9 @@ struct GroupRidePanel: View {
         return Button { group.changePace(faster: faster) } label: {
             VStack(spacing: 2) {
                 Image(systemName: icon).font(.system(size: 13, weight: .black))
-                Text(title).font(.system(size: 10, weight: .heavy))
+                Text(title).font(.system(size: 11, weight: .heavy))
             }
-            .frame(width: 58, height: 38)
+            .frame(width: 76, height: 42)
             .background(Self.pacerBlue, in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
         }
@@ -77,24 +50,30 @@ struct GroupRidePanel: View {
         .disabled(atLimit)
         .help(faster ? "Group rides 0.1 W/kg harder" : "Group rides 0.1 W/kg easier")
     }
+}
 
-    private var divider: some View { Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 30) }
+/// How much shelter you're getting, right under the watts: just a slim bar. Empty = none, full = the most there is. Green
+/// once you're properly in a draft, grey before that.
+struct DraftBar: View {
+    @ObservedObject var group: GroupRide
 
-    private func stat(_ value: String, _ label: String) -> some View {
-        VStack(spacing: 1) {
-            Text(value).font(Theme.number(20)).monospacedDigit()
-            Text(label).font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.accent)
-        }
-    }
-
-    /// 21 ticks, the current gear lit.
-    private var gearBar: some View {
-        HStack(alignment: .bottom, spacing: 2) {
-            ForEach(0..<group.gearing.count, id: \.self) { i in
-                RoundedRectangle(cornerRadius: 1)
-                    .fill(i == group.gearing.index ? Theme.glow : .white.opacity(0.25))
-                    .frame(width: 4, height: 8 + CGFloat(i) * 1.1)
+    var body: some View {
+        if group.active {
+            let saved = Double(group.draftPercent) / 100
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.black.opacity(0.5))
+                    Capsule().fill(saved >= Drafting.noticeable ? Color(red: 0.25, green: 0.88, blue: 0.40) : .white.opacity(0.6))
+                        .frame(width: g.size.width * min(saved / Drafting.maxSaving, 1))
+                }
             }
+            .frame(height: 8)
+            .frame(maxWidth: 400)   // as wide as the group ride's watts box
+            .animation(.easeOut(duration: 0.25), value: group.draftPercent)
+            .help("How much of the wind the riders ahead take for you. A full bar is a \(Int(Drafting.maxSaving * 100))% cut in drag.")
+            .accessibilityElement()
+            .accessibilityLabel("Draft")
+            .accessibilityValue("\(group.draftPercent)% less drag")
         }
     }
 }

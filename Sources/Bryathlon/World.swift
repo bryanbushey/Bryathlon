@@ -231,6 +231,18 @@ final class WorldController: ObservableObject {
     /// The chase camera (for offscreen previews: scripts/render-world.sh).
     var camera: SCNNode { cameraNode }
 
+    /// Where a spot on the course (`up` metres above the road) shows in a view of `size`, y down. Not in front of the camera
+    /// = behind you, and the point then means nothing.
+    func project(m: Double, lateral: Double, up: Double, in size: CGSize) -> (point: CGPoint, inFront: Bool)? {
+        guard let layout, let cam = cameraNode.camera, size.width > 0, size.height > 0 else { return nil }
+        let p = layout.pose(at: m, lateral: lateral)
+        let v = cameraNode.simdTransform.inverse * SIMD4(Float(p.x), Float(p.y + up), Float(p.z), 1)
+        guard v.z < -0.5 else { return (.zero, false) }
+        let across = cam.projectionDirection == .horizontal ? size.width : size.height
+        let focal = across / 2 / tan(cam.fieldOfView * .pi / 360)
+        return (CGPoint(x: size.width / 2 + CGFloat(v.x / -v.z) * focal, y: size.height / 2 - CGFloat(v.y / -v.z) * focal), true)
+    }
+
     // MARK: Helpers
 
     static func mat(_ c: NSColor, metal: CGFloat = 0, rough: CGFloat = 0.7) -> SCNMaterial {

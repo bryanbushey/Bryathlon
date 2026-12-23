@@ -45,6 +45,13 @@ final class StravaAccount: ObservableObject {
     }
 
     init() {
+        if Snapshots.folder != nil {    // test runs look signed in, but never read the real sign-in
+            clientID = ""
+            autoUpload = true
+            athleteName = "Test Rider"
+            link = .connected
+            return
+        }
         clientID = UserDefaults.standard.string(forKey: Keys.clientID) ?? ""
         autoUpload = UserDefaults.standard.object(forKey: Keys.autoUpload) as? Bool ?? true
         SecretStore.migrateFromKeychain([Keys.secret, Keys.tokens])
@@ -165,6 +172,14 @@ final class StravaAccount: ObservableObject {
         guard isConnected else { upload = .failed(StravaError.notConnected.localizedDescription); return }
         if case .uploading = upload { return }
         uploadedFile = file
+        if let folder = Snapshots.folder {      // test runs write the request down instead of sending it
+            let request = (try? Data(contentsOf: file)).map {
+                StravaAPI.upload(fit: $0, fileName: file.lastPathComponent, name: name, description: description, accessToken: "test")
+            }
+            try? request?.httpBody?.write(to: folder.appendingPathComponent("strava-request.txt"))
+            upload = .failed("Test run: nothing was sent to Strava.")
+            return
+        }
         upload = .uploading("Uploading to Strava…")
         Task {
             do {

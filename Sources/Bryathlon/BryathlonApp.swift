@@ -40,17 +40,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let ride = Self.ride, ride.isRecording, Snapshots.folder == nil else { return .terminateNow }
         let alert = NSAlert()
-        alert.messageText = "Quit during a ride?"
-        alert.informativeText = "This ends the ride. Save writes a .FIT file; you can send it to Strava next time you open Bryathlon."
-        alert.addButton(withTitle: "Keep riding")       // default, like STOP
+        alert.messageText = ride.ending ? "Quit before saving?" : "Quit during a ride?"
+        alert.informativeText = "This ends the ride. Save keeps it under its name; you can send it to Strava next time you open Bryathlon."
+        alert.addButton(withTitle: ride.ending ? "Go back" : "Keep riding")       // default
         alert.addButton(withTitle: "Save and quit")
         alert.addButton(withTitle: "Quit without saving").hasDestructiveAction = true
         switch alert.runModal() {
         case .alertSecondButtonReturn:
             ride.stop(save: true)
-            // If the file couldn't be written, stay open so the message is seen.
+            // If the file couldn't be written, stay open: the end-of-ride pop-up says why.
             return ride.saveFailed ? .terminateCancel : .terminateNow
         case .alertThirdButtonReturn:
+            ride.stop(save: false)
             return .terminateNow
         default:
             return .terminateCancel
@@ -66,6 +67,7 @@ private struct LauncherWindow: View {
     var body: some View {
         LauncherView(launch: launch, start: start)
             .onAppear {
+                MenuMusic.shared.start()
                 if Snapshots.folder != nil { Snapshots.launcher(start: start) }
             }
             .onDisappear { launch.newSplash() }
@@ -108,7 +110,10 @@ private struct LoadedWindow: View {
                     powerMeter: e.powerMeter, player: e.player, draft: e.draft, strava: e.strava, world: e.world, group: e.group)
             .onAppear {
                 if !Snapshots.runIfRequested(ui: e.ui, player: e.player, draft: e.draft, settings: settings, world: e.world, ride: e.ride) {
-                    DispatchQueue.main.async { e.player.loadLibraryIfNeeded() }
+                    DispatchQueue.main.async {
+                        e.player.loadLibraryIfNeeded()
+                        e.ride.showUnfinishedRide()
+                    }
                 }
             }
             .onChange(of: settings.courseID) { _, _ in e.world.setCourse(settings.course) }

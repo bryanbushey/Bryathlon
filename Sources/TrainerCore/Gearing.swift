@@ -1,27 +1,32 @@
 import Foundation
 
-/// 21 virtual gears: the Zwift Cog has no real ones, so the Click shifts these and the trainer's resistance follows.
-/// Every shift is the same 10% step. (The first version copied a 3×7 road drivetrain, where 8 of the 20 shifts were 4% or
-/// less, too small to feel, and the hardest gear, 50×12, was too easy. Zwift's own hardest gear is about 5.5.)
+/// 24 virtual gears: the Zwift Cog has no real ones, so the Click shifts these and the trainer's resistance follows.
+/// They are the gears of a Canyon Endurace CFR Di2: 52/36 chainrings (canyon.com, December 2026) and Shimano's CS-R9200
+/// 11-30 cassette (Shimano's spec sheet), all 24 combinations from easiest to hardest. The two chainrings overlap, so six
+/// of the shifts are smaller than 2.5%, as they would be on the real bike.
 public struct Gearing: Sendable, Equatable {
     public struct Gear: Sendable, Equatable {
+        /// Teeth on the chainring and on the sprocket.
+        public let front: Int, rear: Int
         /// Wheel turns per pedal turn.
-        public let ratio: Double
-        public var label: String { String(format: "%.1f : 1", ratio) }
+        public var ratio: Double { Double(front) / Double(rear) }
+        public var label: String { "\(front) × \(rear)" }
     }
 
-    public static let easiest = 1.0, step = 1.10
+    public static let chainrings = [36, 52]
+    public static let cassette = [11, 12, 13, 14, 15, 16, 17, 19, 21, 24, 27, 30]
     /// 700×25c wheel.
     public static let wheelCircumferenceM = 2.105
 
-    /// Easiest first: 1.0 up to 6.7.
-    public static let gears: [Gear] = (0..<21).map { Gear(ratio: easiest * pow(step, Double($0))) }
+    /// Easiest first: 36 × 30 (1.2) up to 52 × 11 (4.7).
+    public static let gears: [Gear] = chainrings.flatMap { f in cassette.map { Gear(front: f, rear: $0) } }
+        .sorted { $0.ratio < $1.ratio }
 
     public private(set) var index: Int
     public init(index: Int = 10) { self.index = min(max(index, 0), Self.gears.count - 1) }
 
     public var gear: Gear { Self.gears[index] }
-    /// 1 = easiest, 21 = hardest.
+    /// 1 = easiest, 24 = hardest.
     public var number: Int { index + 1 }
     public var count: Int { Self.gears.count }
 

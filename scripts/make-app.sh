@@ -26,6 +26,8 @@ if [ -f assets/home-background.jpg ]; then
 fi
 # Lime Rock's surveyed ground, trees and aerial photo (see scripts/maps/limerock)
 cp -R assets/limerock "$APP/Contents/Resources/limerock"
+# Menu music, lossless so it loops without a gap (made by scripts/menu-music.swift)
+cp assets/menu-music/breakaway-tight.m4a "$APP/Contents/Resources/MenuMusic.m4a"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

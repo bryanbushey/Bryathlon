@@ -85,7 +85,7 @@ struct WorkoutSelectView: View {
                 Text("≈ \(Int((group.pacerWkg * settings.weightKg).rounded())) W at your weight")
                     .font(.callout.weight(.semibold)).foregroundStyle(Theme.glow)
             }
-            Text("Ride with 19 riders behind a bright blue pacer holding this W/kg. Sit in for the draft. Tadej Pogačar is out there too, and he's hunting you. No workout or ERG target: Click +/− shifts a 21-speed bike.")
+            Text("Ride with 19 riders behind a bright blue pacer holding this W/kg. Sit in for the draft. Pogi is out there too, and he's hunting you. No workout or ERG target: Click +/− shifts the 24 gears of a Canyon Endurace.")
                 .font(.callout).foregroundStyle(Theme.subtext).fixedSize(horizontal: false, vertical: true)
         }
         .card()
