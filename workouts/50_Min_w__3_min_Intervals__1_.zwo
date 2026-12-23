@@ -1,0 +1,13 @@
+<workout_file>
+    <author>Bryathlon</author>
+    <name>55 Min w/ 4 min Interval</name>
+    <description>Bike 55 minutes with 4 x 4-minute hard efforts scattered.</description>
+    <sportType>bike</sportType>
+    <tags>
+        <tag name="INTERVALS"/>
+    </tags>
+    <workout>
+        <IntervalsT Repeat="4" OnDuration="480" OffDuration="240" OnPower="0.42727005" OffPower="0.98681706" pace="0"/>
+        <SteadyState Duration="420" Power="0.42727005" pace="0"/>
+    </workout>
+</workout_file>

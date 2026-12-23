@@ -1,0 +1,13 @@
+<workout_file>
+    <author>Bryathlon</author>
+    <name>Zone 2 for 2</name>
+    <description>Niiice and easy</description>
+    <sportType>bike</sportType>
+    <tags>
+        <tag name="RECOVERY"/>
+    </tags>
+    <workout>
+        <SteadyState Duration="7200" Power="0.65108883" pace="0"/>
+    </workout>
+</workout_file>
+            

@@ -1,0 +1,12 @@
+<workout_file>
+    <author>Bryathlon</author>
+    <name>New Workout</name>
+    <description></description>
+    <sportType>bike</sportType>
+    <tags>
+        <tag name="FTP"/>
+    </tags>
+    <workout>
+        <SteadyState Duration="300" Power="1.0999999" pace="0"/>
+    </workout>
+</workout_file>

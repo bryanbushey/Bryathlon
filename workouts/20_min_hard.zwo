@@ -1,0 +1,12 @@
+<workout_file>
+    <author>Bryathlon</author>
+    <name>20 min hard</name>
+    <description></description>
+    <sportType>bike</sportType>
+    <tags/>
+    <workout>
+        <SteadyState Duration="300" Power="0.65148884" pace="0"/>
+        <SteadyState Duration="1200" Power="0.90528774" pace="0"/>
+        <SteadyState Duration="3600" Power="0.65148884" pace="0"/>
+    </workout>
+</workout_file>
