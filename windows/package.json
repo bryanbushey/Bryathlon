@@ -1,0 +1,12 @@
+{
+  "name": "bryathlon-windows",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bryathlon for Windows: indoor bike trainer rides",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron app",
+    "dist": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1"
+  },
+  "devDependencies": { "electron": "45.8.2" }
+}

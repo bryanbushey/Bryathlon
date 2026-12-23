@@ -1,0 +1,40 @@
+BRYATHLON FOR WINDOWS
+
+An indoor bike trainer game: ERG workouts, 3D maps, a group ride and .FIT ride files.
+
+START IT
+1. Right-click the .zip and pick "Extract All...". Don't run it from inside the .zip.
+2. Open the Bryathlon folder and double-click Bryathlon.exe.
+3. Windows may say "Windows protected your PC", because the app isn't signed.
+   Click "More info", then "Run anyway".
+4. The first time, set your FTP and weight. Then open Equipment and pair your trainer.
+
+YOU NEED
+- Windows 10 or 11, 64-bit, with about 1 GB of free space.
+- Bluetooth 4.0 or newer, turned on.
+- A smart trainer that uses the standard Bluetooth trainer service (FTMS).
+- Optional: a Bluetooth heart rate strap, a power meter, a Zwift Click.
+
+IF THE TRAINER DOESN'T SHOW UP
+- Quit Zwift and any other training app, on your phone too. A trainer talks to one app at a time.
+- Pedal for a few seconds to wake it up.
+- Don't pair it in Windows' own Bluetooth settings. If you did, remove it there.
+
+KEYS
+Up / Down or + / -   power, intensity or gear      Shift: five steps at once
+E                    ERG on or off                 Space: pause
+Ctrl+Enter           start                         F11: full screen
+M                    bike sounds on or off
+
+YOUR FILES
+Rides and workouts are in Documents\Bryathlon. You can add .zwo workouts there.
+A discarded ride goes to the Recycle Bin.
+
+STRAVA (optional)
+Uploading needs your own free Strava API application. The Strava button in the app explains how.
+You can also upload the .FIT file by hand at strava.com/upload/select.
+
+TO REMOVE IT
+Delete the Bryathlon folder. Settings are in %APPDATA%\Bryathlon.
+
+Credits and licences are in CREDITS.txt.

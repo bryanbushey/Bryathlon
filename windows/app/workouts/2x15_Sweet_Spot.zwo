@@ -1,0 +1,12 @@
+<workout_file>
+    <author>Bryathlon</author>
+    <name>2 x 15 Sweet Spot</name>
+    <description>Two long efforts just under threshold.</description>
+    <sportType>bike</sportType>
+    <tags/>
+    <workout>
+        <Warmup Duration="600" PowerLow="0.4" PowerHigh="0.75"/>
+        <IntervalsT Repeat="2" OnDuration="900" OffDuration="300" OnPower="0.9" OffPower="0.55"/>
+        <Cooldown Duration="300" PowerLow="0.6" PowerHigh="0.4"/>
+    </workout>
+</workout_file>

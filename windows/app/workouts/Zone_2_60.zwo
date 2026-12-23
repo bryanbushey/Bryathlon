@@ -1,0 +1,12 @@
+<workout_file>
+    <author>Bryathlon</author>
+    <name>Zone 2 60</name>
+    <description>One steady hour of endurance riding.</description>
+    <sportType>bike</sportType>
+    <tags/>
+    <workout>
+        <Warmup Duration="600" PowerLow="0.4" PowerHigh="0.65"/>
+        <SteadyState Duration="2700" Power="0.68"/>
+        <Cooldown Duration="300" PowerLow="0.6" PowerHigh="0.4"/>
+    </workout>
+</workout_file>

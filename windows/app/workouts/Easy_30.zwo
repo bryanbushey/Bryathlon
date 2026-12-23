@@ -1,0 +1,12 @@
+<workout_file>
+    <author>Bryathlon</author>
+    <name>Easy 30</name>
+    <description>A gentle half hour in Z2.</description>
+    <sportType>bike</sportType>
+    <tags/>
+    <workout>
+        <Warmup Duration="300" PowerLow="0.4" PowerHigh="0.6"/>
+        <SteadyState Duration="1200" Power="0.65"/>
+        <Cooldown Duration="300" PowerLow="0.6" PowerHigh="0.4"/>
+    </workout>
+</workout_file>

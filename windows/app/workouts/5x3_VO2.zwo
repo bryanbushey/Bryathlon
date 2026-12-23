@@ -1,0 +1,12 @@
+<workout_file>
+    <author>Bryathlon</author>
+    <name>5 x 3 VO2 Max</name>
+    <description>Five hard three-minute efforts with equal rest.</description>
+    <sportType>bike</sportType>
+    <tags/>
+    <workout>
+        <Warmup Duration="720" PowerLow="0.4" PowerHigh="0.8"/>
+        <IntervalsT Repeat="5" OnDuration="180" OffDuration="180" OnPower="1.12" OffPower="0.5"/>
+        <Cooldown Duration="480" PowerLow="0.6" PowerHigh="0.4"/>
+    </workout>
+</workout_file>
